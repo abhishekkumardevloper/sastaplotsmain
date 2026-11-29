@@ -25,6 +25,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/auth'
 import NotificationBell from '@/components/ui/NotificationBell'
 
+type EffectiveRole = 'guest' | 'buyer' | 'seller' | 'admin'
+
 export const Header: React.FC = () => {
   const navigate = useNavigate()
   const { user, isAuthenticated, logout } = useAuthStore()
@@ -37,20 +39,41 @@ export const Header: React.FC = () => {
   const buyMenuRef = useRef<HTMLDivElement>(null)
   const citiesMenuRef = useRef<HTMLDivElement>(null)
 
-  // Role derivation
-  const normalizedRole = user?.role?.toLowerCase() || ''
-  const isAdmin = normalizedRole === 'admin' || normalizedRole === 'super_admin'
-  const isSeller =
-    isAuthenticated &&
-    !isAdmin &&
-    (['seller', 'owner', 'broker', 'agent', 'builder'].includes(normalizedRole) ||
-      Boolean(user?.seller_category))
-  const isBuyer = isAuthenticated && !isAdmin && !isSeller
+  // Strict mutually exclusive role resolution
+  const getEffectiveRole = (): EffectiveRole => {
+    if (!isAuthenticated || !user) return 'guest'
+
+    const rawRole = (user.role || '').trim().toLowerCase()
+    if (rawRole === 'admin' || rawRole === 'super_admin') {
+      return 'admin'
+    }
+
+    const sellerCategory = (user.seller_category || '').trim().toLowerCase()
+    const hasValidSellerCategory =
+      Boolean(sellerCategory) && !['none', 'na', 'n/a', 'buyer'].includes(sellerCategory)
+
+    if (
+      ['seller', 'owner', 'broker', 'agent', 'builder'].includes(rawRole) ||
+      hasValidSellerCategory
+    ) {
+      return 'seller'
+    }
+
+    return 'buyer'
+  }
+
+  const currentRole = getEffectiveRole()
+  const isAdmin = currentRole === 'admin'
+  const isSeller = currentRole === 'seller'
+  const isBuyer = currentRole === 'buyer'
 
   const getRoleBadgeLabel = () => {
-    if (normalizedRole === 'super_admin') return 'Super Admin'
-    if (normalizedRole === 'admin') return 'Admin'
-    if (isSeller) return user?.seller_category || user?.role || 'Seller'
+    if (isAdmin) {
+      return user?.role?.toLowerCase() === 'super_admin' ? 'Super Admin' : 'Admin'
+    }
+    if (isSeller) {
+      return user?.seller_category || user?.role || 'Seller'
+    }
     return 'Buyer'
   }
 
@@ -194,7 +217,7 @@ export const Header: React.FC = () => {
 
           {/* Desktop Navigation Links (Role-Adapted) */}
           <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5">
-            {/* Buy Plots Mega Dropdown (Available to all roles) */}
+            {/* Buy / Browse Plots Mega Dropdown */}
             <div className="relative" ref={buyMenuRef}>
               <button
                 type="button"
@@ -280,7 +303,7 @@ export const Header: React.FC = () => {
             </div>
 
             {/* Role-Specific Primary Desktop Links */}
-            {isAdmin ? (
+            {isAdmin && (
               <>
                 <NavLink
                   to="/admin"
@@ -309,7 +332,9 @@ export const Header: React.FC = () => {
                   My Dashboard
                 </NavLink>
               </>
-            ) : isSeller ? (
+            )}
+
+            {isSeller && (
               <>
                 <NavLink
                   to="/dashboard/listings"
@@ -337,7 +362,9 @@ export const Header: React.FC = () => {
                   Buyer Leads
                 </NavLink>
               </>
-            ) : (
+            )}
+
+            {(isBuyer || currentRole === 'guest') && (
               <>
                 <NavLink
                   to="/commercial"
@@ -367,7 +394,7 @@ export const Header: React.FC = () => {
               </>
             )}
 
-            {/* Top Cities Dropdown (Available to all roles) */}
+            {/* Top Cities Dropdown */}
             <div className="relative" ref={citiesMenuRef}>
               <button
                 type="button"
@@ -438,7 +465,7 @@ export const Header: React.FC = () => {
               <Search className="w-5 h-5" />
             </Link>
 
-            {/* Buyer Quick Saved Plots Shortcut */}
+            {/* Buyer Saved Plots Shortcut */}
             {isBuyer && (
               <Link
                 to="/dashboard/favourites"
@@ -450,7 +477,7 @@ export const Header: React.FC = () => {
               </Link>
             )}
 
-            {/* Admin Quick Console Button OR Post Property CTA */}
+            {/* Admin Quick Console Button (Admin ONLY) OR Post Property CTA */}
             {isAdmin ? (
               <>
                 <Link
@@ -490,7 +517,7 @@ export const Header: React.FC = () => {
             {isAuthenticated && <NotificationBell />}
 
             {/* User Account Button or Sign In Links */}
-            {isAuthenticated ? (
+            {isAuthenticated && user ? (
               <div className="relative" ref={userMenuRef}>
                 <button
                   type="button"
@@ -498,7 +525,7 @@ export const Header: React.FC = () => {
                   aria-label="User account menu"
                   className="flex items-center gap-1.5 p-1 rounded-xl hover:bg-slate-100 transition-colors focus:outline-none cursor-pointer"
                 >
-                  {user?.avatar_url ? (
+                  {user.avatar_url ? (
                     <img
                       src={user.avatar_url}
                       alt={user.full_name}
@@ -506,7 +533,7 @@ export const Header: React.FC = () => {
                     />
                   ) : (
                     <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-orange-100 border border-orange-200 text-[#F47B20] font-bold text-xs flex items-center justify-center">
-                      {getInitials(user?.full_name)}
+                      {getInitials(user.full_name)}
                     </div>
                   )}
                   <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
@@ -517,9 +544,9 @@ export const Header: React.FC = () => {
                     {/* User Identity & Role Badges */}
                     <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
                       <p className="text-sm font-bold text-slate-900 truncate">
-                        {user?.full_name || 'My Account'}
+                        {user.full_name || 'My Account'}
                       </p>
-                      <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                      <p className="text-xs text-slate-400 truncate">{user.email}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <span
                           className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
@@ -532,26 +559,19 @@ export const Header: React.FC = () => {
                         >
                           {getRoleBadgeLabel()}
                         </span>
-                        {isSeller && user?.seller_category && user?.role && (
-                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                            {user.role}
-                          </span>
-                        )}
                       </div>
                     </div>
 
                     {/* Admin-Only Top Shortcut */}
                     {isAdmin && (
-                      <>
-                        <Link
-                          to="/admin"
-                          onClick={() => setUserMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors mb-1"
-                        >
-                          <Shield className="w-4 h-4 text-amber-600" />
-                          <span>Admin Approval Panel</span>
-                        </Link>
-                      </>
+                      <Link
+                        to="/admin"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors mb-1"
+                      >
+                        <Shield className="w-4 h-4 text-amber-600" />
+                        <span>Admin Approval Panel</span>
+                      </Link>
                     )}
 
                     <Link
@@ -721,13 +741,13 @@ export const Header: React.FC = () => {
 
               <div className="p-5 flex-1 flex flex-col">
                 {/* Authenticated User Summary Banner in Drawer */}
-                {isAuthenticated && (
+                {isAuthenticated && user && (
                   <div className="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-slate-900 truncate">
-                        {user?.full_name || 'My Account'}
+                        {user.full_name || 'My Account'}
                       </p>
-                      <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                      <p className="text-xs text-slate-400 truncate">{user.email}</p>
                     </div>
                     <span
                       className={`shrink-0 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
@@ -835,7 +855,7 @@ export const Header: React.FC = () => {
 
                 {/* Role-Adapted Account Section in Mobile Drawer */}
                 <div className="mt-4 flex flex-col gap-1">
-                  {isAuthenticated ? (
+                  {isAuthenticated && user ? (
                     <>
                       <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider mb-1">
                         {isAdmin
