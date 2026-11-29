@@ -19,6 +19,7 @@ import {
   Sparkles,
   MapPin,
   CheckCircle2,
+  ClipboardCheck,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore } from '@/store/auth'
@@ -31,11 +32,27 @@ export const Header: React.FC = () => {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [buyDropdownOpen, setBuyDropdownOpen] = useState(false)
   const [citiesDropdownOpen, setCitiesDropdownOpen] = useState(false)
+
   const userMenuRef = useRef<HTMLDivElement>(null)
   const buyMenuRef = useRef<HTMLDivElement>(null)
   const citiesMenuRef = useRef<HTMLDivElement>(null)
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin'
+  // Role derivation
+  const normalizedRole = user?.role?.toLowerCase() || ''
+  const isAdmin = normalizedRole === 'admin' || normalizedRole === 'super_admin'
+  const isSeller =
+    isAuthenticated &&
+    !isAdmin &&
+    (['seller', 'owner', 'broker', 'agent', 'builder'].includes(normalizedRole) ||
+      Boolean(user?.seller_category))
+  const isBuyer = isAuthenticated && !isAdmin && !isSeller
+
+  const getRoleBadgeLabel = () => {
+    if (normalizedRole === 'super_admin') return 'Super Admin'
+    if (normalizedRole === 'admin') return 'Admin'
+    if (isSeller) return user?.seller_category || user?.role || 'Seller'
+    return 'Buyer'
+  }
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -93,25 +110,54 @@ export const Header: React.FC = () => {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-white shadow-sm border-b border-slate-100 transition-all">
-        {/* ──────────────── Top Ticker / Trust Strip ──────────────── */}
+        {/* ──────────────── Top Ticker / Trust Strip (Role-Aware) ──────────────── */}
         <div className="bg-[#0F172A] text-slate-300 text-[11px] sm:text-xs py-1.5 border-b border-slate-800">
           <div className="container-custom flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 overflow-hidden min-w-0">
               <div className="inline-flex items-center gap-1.5 font-semibold text-[#F47B20] shrink-0">
                 <Sparkles className="w-3.5 h-3.5 text-[#F47B20] animate-pulse shrink-0" />
-                <span className="truncate">MagicBricks-Grade Land Portal</span>
+                <span className="truncate">
+                  {isAdmin
+                    ? 'SastaPlots Admin Moderation Console'
+                    : isSeller
+                      ? 'SastaPlots Seller Hub — List Plots Free'
+                      : 'SastaPlots — Verified Land & Plot Portal'}
+                </span>
               </div>
+
               <div className="hidden md:flex items-center gap-3 text-slate-400 truncate">
-                <span className="flex items-center gap-1 shrink-0">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  100% Admin-Reviewed Plots
-                </span>
-                <span>•</span>
-                <span className="truncate">Direct Owner & Verified Broker Listings</span>
-                <span className="hidden xl:inline">•</span>
-                <span className="hidden xl:inline text-amber-300 font-medium shrink-0">
-                  Zero Brokerage Options
-                </span>
+                {isAdmin ? (
+                  <>
+                    <span className="flex items-center gap-1 shrink-0 text-amber-300">
+                      <Shield className="w-3 h-3" />
+                      Review & Verify Property Submissions
+                    </span>
+                    <span>•</span>
+                    <span className="truncate">KYC & Fraud Moderation Active</span>
+                  </>
+                ) : isSeller ? (
+                  <>
+                    <span className="flex items-center gap-1 shrink-0">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                      Zero Listing Fee for Owners & Brokers
+                    </span>
+                    <span>•</span>
+                    <span className="truncate">Direct Verified Buyer Enquiries</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex items-center gap-1 shrink-0">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                      100% Admin-Reviewed Plots
+                    </span>
+                    <span>•</span>
+                    <span className="truncate">Direct Owner & Verified Broker Listings</span>
+                    <span className="hidden xl:inline">•</span>
+                    <span className="hidden xl:inline text-amber-300 font-medium shrink-0">
+                      Zero Brokerage Options
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -121,7 +167,7 @@ export const Header: React.FC = () => {
                 className="flex items-center gap-1.5 hover:text-[#F47B20] transition-colors whitespace-nowrap"
               >
                 <PhoneCall className="w-3 h-3 text-[#F47B20] shrink-0" />
-                <span className="hidden sm:inline">Toll Free: </span>+91 98765 43210
+                <span className="hidden sm:inline">Support: </span>+91 98765 43210
               </a>
             </div>
           </div>
@@ -146,9 +192,9 @@ export const Header: React.FC = () => {
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
+          {/* Desktop Navigation Links (Role-Adapted) */}
           <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1.5">
-            {/* Buy Plots Mega Dropdown */}
+            {/* Buy Plots Mega Dropdown (Available to all roles) */}
             <div className="relative" ref={buyMenuRef}>
               <button
                 type="button"
@@ -162,7 +208,7 @@ export const Header: React.FC = () => {
                     : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
                 }`}
               >
-                <span>Buy Plots</span>
+                <span>{isSeller ? 'Browse Plots' : 'Buy Plots'}</span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
                     buyDropdownOpen ? 'rotate-180 text-[#F47B20]' : 'text-slate-400'
@@ -233,33 +279,95 @@ export const Header: React.FC = () => {
               )}
             </div>
 
-            <NavLink
-              to="/commercial"
-              className={({ isActive }) =>
-                `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'text-[#F47B20] bg-orange-50'
-                    : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
-                }`
-              }
-            >
-              Commercial Land
-            </NavLink>
+            {/* Role-Specific Primary Desktop Links */}
+            {isAdmin ? (
+              <>
+                <NavLink
+                  to="/admin"
+                  className={({ isActive }) =>
+                    `flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-amber-700 bg-amber-50'
+                        : 'text-slate-700 hover:text-amber-700 hover:bg-amber-50/60'
+                    }`
+                  }
+                >
+                  <ClipboardCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>Verify Listings</span>
+                </NavLink>
 
-            <NavLink
-              to="/agricultural-land"
-              className={({ isActive }) =>
-                `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'text-[#F47B20] bg-orange-50'
-                    : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
-                }`
-              }
-            >
-              Agricultural
-            </NavLink>
+                <NavLink
+                  to="/dashboard"
+                  className={({ isActive }) =>
+                    `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-[#F47B20] bg-orange-50'
+                        : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
+                    }`
+                  }
+                >
+                  My Dashboard
+                </NavLink>
+              </>
+            ) : isSeller ? (
+              <>
+                <NavLink
+                  to="/dashboard/listings"
+                  className={({ isActive }) =>
+                    `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-[#F47B20] bg-orange-50'
+                        : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
+                    }`
+                  }
+                >
+                  My Listings
+                </NavLink>
 
-            {/* Top Cities Dropdown */}
+                <NavLink
+                  to="/dashboard/enquiries"
+                  className={({ isActive }) =>
+                    `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-[#F47B20] bg-orange-50'
+                        : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
+                    }`
+                  }
+                >
+                  Buyer Leads
+                </NavLink>
+              </>
+            ) : (
+              <>
+                <NavLink
+                  to="/commercial"
+                  className={({ isActive }) =>
+                    `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-[#F47B20] bg-orange-50'
+                        : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
+                    }`
+                  }
+                >
+                  Commercial Land
+                </NavLink>
+
+                <NavLink
+                  to="/agricultural-land"
+                  className={({ isActive }) =>
+                    `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'text-[#F47B20] bg-orange-50'
+                        : 'text-slate-700 hover:text-[#F47B20] hover:bg-slate-50'
+                    }`
+                  }
+                >
+                  Agricultural
+                </NavLink>
+              </>
+            )}
+
+            {/* Top Cities Dropdown (Available to all roles) */}
             <div className="relative" ref={citiesMenuRef}>
               <button
                 type="button"
@@ -319,9 +427,9 @@ export const Header: React.FC = () => {
             </div>
           </nav>
 
-          {/* Right CTA / Auth Area */}
+          {/* Right CTA / Auth Area (Role-Adapted) */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {/* Quick Search Button (hidden on very narrow screens; accessible in drawer) */}
+            {/* Quick Search Button */}
             <Link
               to="/search"
               aria-label="Search Properties"
@@ -330,20 +438,53 @@ export const Header: React.FC = () => {
               <Search className="w-5 h-5" />
             </Link>
 
-            {/* Post Property Button */}
-            <Link
-              to={isAuthenticated ? '/dashboard/add-property' : '/post-property'}
-              className="btn-primary text-xs sm:text-sm py-2 px-2.5 sm:px-4 shrink-0 shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <PlusCircle className="w-4 h-4 text-white shrink-0" />
-              <span className="font-bold">
-                <span className="sm:hidden">Post</span>
-                <span className="hidden sm:inline">Post Property</span>
-              </span>
-              <span className="bg-white/25 text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded-full tracking-wider">
-                FREE
-              </span>
-            </Link>
+            {/* Buyer Quick Saved Plots Shortcut */}
+            {isBuyer && (
+              <Link
+                to="/dashboard/favourites"
+                aria-label="Saved Properties"
+                title="Saved Properties"
+                className="hidden sm:flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-600 hover:text-[#F47B20] hover:bg-orange-50 transition-colors"
+              >
+                <Heart className="w-5 h-5" />
+              </Link>
+            )}
+
+            {/* Admin Quick Console Button OR Post Property CTA */}
+            {isAdmin ? (
+              <>
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold py-2 px-2.5 sm:px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Shield className="w-4 h-4 shrink-0" />
+                  <span>Admin Panel</span>
+                </Link>
+                <Link
+                  to="/dashboard/add-property"
+                  className="hidden xl:inline-flex items-center gap-1.5 text-xs font-bold py-2 px-3 rounded-xl border border-orange-200 text-[#F47B20] hover:bg-orange-50 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <PlusCircle className="w-4 h-4 shrink-0" />
+                  <span>Post Plot</span>
+                </Link>
+              </>
+            ) : (
+              <Link
+                to={isAuthenticated ? '/dashboard/add-property' : '/post-property'}
+                className="btn-primary text-xs sm:text-sm py-2 px-2.5 sm:px-4 shrink-0 shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <PlusCircle className="w-4 h-4 text-white shrink-0" />
+                <span className="font-bold">
+                  <span className="sm:hidden">Post</span>
+                  <span className="hidden sm:inline">
+                    {isBuyer ? 'List a Property' : 'Post Property'}
+                  </span>
+                </span>
+                <span className="bg-white/25 text-[9px] sm:text-[10px] font-black uppercase px-1.5 py-0.5 rounded-full tracking-wider">
+                  FREE
+                </span>
+              </Link>
+            )}
 
             {/* Notifications if authenticated */}
             {isAuthenticated && <NotificationBell />}
@@ -373,22 +514,45 @@ export const Header: React.FC = () => {
 
                 {userMenuOpen && (
                   <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white shadow-2xl border border-slate-100 p-2 z-50">
+                    {/* User Identity & Role Badges */}
                     <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
                       <p className="text-sm font-bold text-slate-900 truncate">
                         {user?.full_name || 'My Account'}
                       </p>
                       <p className="text-xs text-slate-400 truncate">{user?.email}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-orange-100 text-[#E96512] px-2 py-0.5 rounded-full">
-                          {user?.role || 'Buyer'}
+                        <span
+                          className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                            isAdmin
+                              ? 'bg-amber-100 text-amber-800'
+                              : isSeller
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-orange-100 text-[#E96512]'
+                          }`}
+                        >
+                          {getRoleBadgeLabel()}
                         </span>
-                        {user?.seller_category && (
+                        {isSeller && user?.seller_category && user?.role && (
                           <span className="inline-block text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                            {user.seller_category}
+                            {user.role}
                           </span>
                         )}
                       </div>
                     </div>
+
+                    {/* Admin-Only Top Shortcut */}
+                    {isAdmin && (
+                      <>
+                        <Link
+                          to="/admin"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 transition-colors mb-1"
+                        >
+                          <Shield className="w-4 h-4 text-amber-600" />
+                          <span>Admin Approval Panel</span>
+                        </Link>
+                      </>
+                    )}
 
                     <Link
                       to="/dashboard"
@@ -396,34 +560,60 @@ export const Header: React.FC = () => {
                       className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
                     >
                       <LayoutDashboard className="w-4 h-4 text-slate-400" />
-                      <span>My Dashboard</span>
+                      <span>
+                        {isAdmin
+                          ? 'Platform Overview'
+                          : isSeller
+                            ? 'Seller Dashboard'
+                            : 'Buyer Dashboard'}
+                      </span>
                     </Link>
 
-                    <Link
-                      to="/dashboard/listings"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
-                    >
-                      <Building className="w-4 h-4 text-slate-400" />
-                      <span>My Property Listings</span>
-                    </Link>
+                    {/* Seller & Admin Property Management Links */}
+                    {(isSeller || isAdmin) && (
+                      <>
+                        <Link
+                          to="/dashboard/listings"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
+                        >
+                          <Building className="w-4 h-4 text-slate-400" />
+                          <span>My Property Listings</span>
+                        </Link>
 
-                    <Link
-                      to="/dashboard/favourites"
-                      onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
-                    >
-                      <Heart className="w-4 h-4 text-slate-400" />
-                      <span>Saved Properties</span>
-                    </Link>
+                        <Link
+                          to="/dashboard/add-property"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-[#F47B20] hover:bg-orange-50 transition-colors"
+                        >
+                          <PlusCircle className="w-4 h-4 text-[#F47B20]" />
+                          <span>Post New Plot (FREE)</span>
+                        </Link>
+                      </>
+                    )}
 
+                    {/* Buyer & Seller Saved Plots */}
+                    {!isAdmin && (
+                      <Link
+                        to="/dashboard/favourites"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
+                      >
+                        <Heart className="w-4 h-4 text-slate-400" />
+                        <span>Saved Properties</span>
+                      </Link>
+                    )}
+
+                    {/* Role-Labelled Enquiries */}
                     <Link
                       to="/dashboard/enquiries"
                       onClick={() => setUserMenuOpen(false)}
                       className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
                     >
                       <MessageSquare className="w-4 h-4 text-slate-400" />
-                      <span>Buyer Enquiries</span>
+                      <span>
+                        {isSeller || isAdmin ? 'Buyer Enquiries & Leads' : 'My Sent Enquiries'}
+                      </span>
                     </Link>
 
                     <Link
@@ -432,19 +622,22 @@ export const Header: React.FC = () => {
                       className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F47B20] transition-colors"
                     >
                       <User className="w-4 h-4 text-slate-400" />
-                      <span>Profile & KYC Status</span>
+                      <span>
+                        {isSeller ? 'Profile & KYC Verification' : 'Profile & Preferences'}
+                      </span>
                     </Link>
 
-                    {isAdmin && (
+                    {/* Buyer Conversion Prompt */}
+                    {isBuyer && (
                       <>
                         <div className="my-1 border-t border-slate-100" />
                         <Link
-                          to="/admin"
+                          to="/dashboard/add-property"
                           onClick={() => setUserMenuOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
+                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-[#F47B20] bg-orange-50/80 hover:bg-orange-100 transition-colors"
                         >
-                          <Shield className="w-4 h-4 text-amber-600" />
-                          <span>Admin Approval Panel</span>
+                          <PlusCircle className="w-4 h-4 text-[#F47B20]" />
+                          <span>Have Land to Sell? List Free</span>
                         </Link>
                       </>
                     )}
@@ -490,7 +683,7 @@ export const Header: React.FC = () => {
         </div>
       </header>
 
-      {/* ──────────────── Mobile Navigation Drawer (Outside Sticky Header) ──────────────── */}
+      {/* ──────────────── Mobile Navigation Drawer (Role-Adapted) ──────────────── */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <>
@@ -527,29 +720,88 @@ export const Header: React.FC = () => {
               </div>
 
               <div className="p-5 flex-1 flex flex-col">
-                <div className="pb-4 border-b border-slate-100 space-y-2.5">
-                  <Link
-                    to={isAuthenticated ? '/dashboard/add-property' : '/post-property'}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[#F47B20] to-[#E96512] shadow-md"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>Post Property (FREE)</span>
-                  </Link>
+                {/* Authenticated User Summary Banner in Drawer */}
+                {isAuthenticated && (
+                  <div className="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900 truncate">
+                        {user?.full_name || 'My Account'}
+                      </p>
+                      <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                        isAdmin
+                          ? 'bg-amber-100 text-amber-800'
+                          : isSeller
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-orange-100 text-[#E96512]'
+                      }`}
+                    >
+                      {getRoleBadgeLabel()}
+                    </span>
+                  </div>
+                )}
 
-                  <Link
-                    to="/search"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
-                  >
-                    <Search className="w-4 h-4" />
-                    <span>Search All Plots</span>
-                  </Link>
+                {/* Role-Specific Primary Drawer CTAs */}
+                <div className="pb-4 border-b border-slate-100 space-y-2.5">
+                  {isAdmin ? (
+                    <>
+                      <Link
+                        to="/admin"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 shadow-md"
+                      >
+                        <Shield className="w-4 h-4" />
+                        <span>Admin Approval Panel</span>
+                      </Link>
+                      <Link
+                        to="/dashboard/add-property"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-[#F47B20] bg-orange-50 hover:bg-orange-100 transition-colors"
+                      >
+                        <PlusCircle className="w-4 h-4" />
+                        <span>Post Property (FREE)</span>
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        to={isAuthenticated ? '/dashboard/add-property' : '/post-property'}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[#F47B20] to-[#E96512] shadow-md"
+                      >
+                        <PlusCircle className="w-4 h-4" />
+                        <span>
+                          {isBuyer ? 'List a Property (FREE)' : 'Post Property (FREE)'}
+                        </span>
+                      </Link>
+
+                      <Link
+                        to={isSeller ? '/dashboard/listings' : '/search'}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors"
+                      >
+                        {isSeller ? (
+                          <>
+                            <Building className="w-4 h-4" />
+                            <span>Manage My Listings</span>
+                          </>
+                        ) : (
+                          <>
+                            <Search className="w-4 h-4" />
+                            <span>Search All Plots</span>
+                          </>
+                        )}
+                      </Link>
+                    </>
+                  )}
                 </div>
 
+                {/* Plot Categories (Visible to All Roles) */}
                 <div className="flex flex-col gap-1 py-4 border-b border-slate-100">
                   <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider mb-1">
-                    Plot Categories
+                    Explore Plots
                   </span>
                   <Link
                     to="/plots"
@@ -581,46 +833,75 @@ export const Header: React.FC = () => {
                   </Link>
                 </div>
 
-                {/* Account Section in Mobile Drawer */}
+                {/* Role-Adapted Account Section in Mobile Drawer */}
                 <div className="mt-4 flex flex-col gap-1">
                   {isAuthenticated ? (
                     <>
                       <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider mb-1">
-                        My Account
+                        {isAdmin
+                          ? 'Admin & Account'
+                          : isSeller
+                            ? 'Seller Workspace'
+                            : 'Buyer Workspace'}
                       </span>
+
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="py-2 text-sm font-bold text-amber-700 hover:text-amber-800"
+                        >
+                          Verify Pending Listings
+                        </Link>
+                      )}
+
                       <Link
                         to="/dashboard"
                         onClick={() => setMobileMenuOpen(false)}
                         className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
                       >
-                        Dashboard
+                        {isSeller ? 'Seller Dashboard' : 'My Dashboard'}
                       </Link>
-                      <Link
-                        to="/dashboard/listings"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
-                      >
-                        My Property Listings
-                      </Link>
-                      <Link
-                        to="/dashboard/favourites"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
-                      >
-                        Saved Properties
-                      </Link>
-                      {isAdmin && (
+
+                      {(isSeller || isAdmin) && (
                         <Link
-                          to="/admin"
+                          to="/dashboard/listings"
                           onClick={() => setMobileMenuOpen(false)}
-                          className="py-2 text-sm font-bold text-amber-700"
+                          className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
                         >
-                          Admin Approval Portal
+                          My Property Listings
                         </Link>
                       )}
+
+                      {!isAdmin && (
+                        <Link
+                          to="/dashboard/favourites"
+                          onClick={() => setMobileMenuOpen(false)}
+                          className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
+                        >
+                          Saved Properties
+                        </Link>
+                      )}
+
+                      <Link
+                        to="/dashboard/enquiries"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
+                      >
+                        {isSeller || isAdmin ? 'Buyer Enquiries & Leads' : 'My Sent Enquiries'}
+                      </Link>
+
+                      <Link
+                        to="/dashboard/profile"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="py-2 text-sm font-semibold text-slate-700 hover:text-[#F47B20]"
+                      >
+                        {isSeller ? 'Profile & KYC Status' : 'Profile & Preferences'}
+                      </Link>
+
                       <button
                         onClick={handleLogout}
-                        className="text-left py-2 text-sm font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                        className="text-left py-2 mt-1 text-sm font-semibold text-red-600 hover:text-red-700 cursor-pointer"
                       >
                         Sign Out
                       </button>
