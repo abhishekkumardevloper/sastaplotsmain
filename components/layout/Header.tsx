@@ -190,7 +190,7 @@ export const Header: React.FC = () => {
                 className="flex items-center gap-1.5 hover:text-[#F47B20] transition-colors whitespace-nowrap"
               >
                 <PhoneCall className="w-3 h-3 text-[#F47B20] shrink-0" />
-                <span className="hidden sm:inline">Support: </span>+91 98765 43210
+                <span className="hidden sm:inline">Support: </span>+91 78702 31314
               </a>
             </div>
           </div>
