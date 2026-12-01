@@ -79,7 +79,7 @@ export const Footer: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#F47B20]" />
                 <a href="tel:+919876543210" className="hover:text-white transition-colors">
-                  +91 98765 43210 (Mon - Sat, 9 AM - 7 PM)
+                  +91 78702 31314 (Mon - Sat, 9 AM - 7 PM)
                 </a>
               </div>
               <div className="flex items-start gap-2">
